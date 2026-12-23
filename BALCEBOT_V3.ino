@@ -41,7 +41,9 @@ const bool  BALIK_GYRO        = false;
 const bool  BALIK_MOTOR_KIRI  = true;
 const bool  BALIK_MOTOR_KANAN = false;
 
-const float DEADBAND_DEG      = 1.2f;
+const float DEFAULT_DEADBAND_DEG = 1.2f;
+const float MIN_DEADBAND_DEG     = 0.1f;
+const float MAX_DEADBAND_DEG     = 5.0f;
 const float BATAS_JATUH_DEG   = 40.0f;
 const float PULIH_DEG         = 15.0f;
 const float DEADZONE_PWM      = 45.0f;
@@ -54,6 +56,7 @@ const float DEFAULT_KI         = 2.5f;
 const float DEFAULT_KD         = 1.05f;
 
 float       TARGET_DEG        = DEFAULT_TARGET_DEG;
+float       DEADBAND_DEG      = DEFAULT_DEADBAND_DEG;
 float       kp              = DEFAULT_KP;
 float       ki              = DEFAULT_KI;
 float       kd              = DEFAULT_KD;
@@ -115,6 +118,7 @@ struct PidConfig {
   float ki;
   float kd;
   float target;
+  float deadband;
 };
 
 // --- Objek & State IMU ---
@@ -136,6 +140,7 @@ uint32_t last_imu_us    = 0;
 void muatKonfigurasiNVS() {
   prefs.begin("balcebot", true); // read-only
   TARGET_DEG = prefs.getFloat("target", DEFAULT_TARGET_DEG);
+  DEADBAND_DEG = prefs.getFloat("deadband", DEFAULT_DEADBAND_DEG);
   kp         = prefs.getFloat("kp",     DEFAULT_KP);
   ki         = prefs.getFloat("ki",     DEFAULT_KI);
   kd         = prefs.getFloat("kd",     DEFAULT_KD);
@@ -148,6 +153,7 @@ void muatKonfigurasiNVS() {
 void simpanKonfigurasiNVS() {
   prefs.begin("balcebot", false); // read-write
   prefs.putFloat("target", TARGET_DEG);
+  prefs.putFloat("deadband", DEADBAND_DEG);
   prefs.putFloat("kp",     kp);
   prefs.putFloat("ki",     ki);
   prefs.putFloat("kd",     kd);
@@ -164,6 +170,7 @@ void hapusKonfigurasiNVS() {
   prefs.end();
 
   TARGET_DEG       = DEFAULT_TARGET_DEG;
+  DEADBAND_DEG     = DEFAULT_DEADBAND_DEG;
   kp               = DEFAULT_KP;
   ki               = DEFAULT_KI;
   kd               = DEFAULT_KD;
@@ -249,7 +256,7 @@ bool hubungkanWiFiAwal(bool is_retry = false) {
 void kirimStatusPID() {
   PidConfig config;
   portENTER_CRITICAL(&pid_config_mux);
-  config = {kp, ki, kd, TARGET_DEG};
+  config = {kp, ki, kd, TARGET_DEG, DEADBAND_DEG};
   portEXIT_CRITICAL(&pid_config_mux);
 
   String body = "{\"connected\":true,\"ip\":\"";
@@ -262,6 +269,8 @@ void kirimStatusPID() {
   body += String(config.kd, 4);
   body += ",\"target\":";
   body += String(config.target, 4);
+  body += ",\"deadband\":";
+  body += String(config.deadband, 4);
   body += "}}";
   webServer.send(200, "application/json", body);
 }
@@ -282,11 +291,17 @@ bool bacaArgumenFloat(const char* nama, float minimum, float maksimum, float& ha
 
 void tanganiPIDWeb() {
   PidConfig config;
+  portENTER_CRITICAL(&pid_config_mux);
+  config.deadband = DEADBAND_DEG;
+  portEXIT_CRITICAL(&pid_config_mux);
   bool valid =
       bacaArgumenFloat("kp", 0.0f, 100.0f, config.kp) &&
       bacaArgumenFloat("ki", 0.0f, 50.0f, config.ki) &&
       bacaArgumenFloat("kd", 0.0f, 50.0f, config.kd) &&
-      bacaArgumenFloat("target", -10.0f, 10.0f, config.target);
+      bacaArgumenFloat("target", -10.0f, 10.0f, config.target) &&
+      (!webServer.hasArg("deadband")
+       || bacaArgumenFloat(
+           "deadband", MIN_DEADBAND_DEG, MAX_DEADBAND_DEG, config.deadband));
   if (!valid) {
     webServer.send(400, "application/json", "{\"error\":\"Parameter PID di luar rentang atau tidak valid.\"}");
     return;
@@ -325,13 +340,13 @@ bool isCloudRequestId(const String& value) {
 
 bool parseCloudPid(const String& message, PidConfig& config, String& requestId) {
   if (message.length() > 160) return false;
-  String fields[6];
+  String fields[7];
   int start = 0;
-  for (int index = 0; index < 6; index++) {
+  for (int index = 0; index < 7; index++) {
     int separator = message.indexOf('|', start);
-    if (index < 5 && separator < 0) return false;
-    if (index == 5 && separator >= 0) return false;
-    fields[index] = index == 5
+    if (index < 6 && separator < 0) return false;
+    if (index == 6 && separator >= 0) return false;
+    fields[index] = index == 6
       ? message.substring(start)
       : message.substring(start, separator);
     start = separator + 1;
@@ -341,7 +356,9 @@ bool parseCloudPid(const String& message, PidConfig& config, String& requestId) 
   if (!parseCloudFloat(fields[2], 0.0f, 100.0f, config.kp) ||
       !parseCloudFloat(fields[3], 0.0f, 50.0f, config.ki) ||
       !parseCloudFloat(fields[4], 0.0f, 50.0f, config.kd) ||
-      !parseCloudFloat(fields[5], -10.0f, 10.0f, config.target)) return false;
+      !parseCloudFloat(fields[5], -10.0f, 10.0f, config.target) ||
+      !parseCloudFloat(
+          fields[6], MIN_DEADBAND_DEG, MAX_DEADBAND_DEG, config.deadband)) return false;
   return true;
 }
 
@@ -354,7 +371,7 @@ void jalankanPollerNeon(void*) {
     if (WiFi.status() == WL_CONNECTED) {
       PidConfig config;
       portENTER_CRITICAL(&pid_config_mux);
-      config = {kp, ki, kd, TARGET_DEG};
+      config = {kp, ki, kd, TARGET_DEG, DEADBAND_DEG};
       portEXIT_CRITICAL(&pid_config_mux);
 
       String body = "{\"kp\":";
@@ -365,6 +382,8 @@ void jalankanPollerNeon(void*) {
       body += String(config.kd, 4);
       body += ",\"target\":";
       body += String(config.target, 4);
+      body += ",\"deadband\":";
+      body += String(config.deadband, 4);
       body += ",\"ack\":\"";
       body += acknowledgedId;
       body += "\"}";
@@ -714,6 +733,7 @@ void loop() {
     ki = requested_config.ki;
     kd = requested_config.kd;
     TARGET_DEG = requested_config.target;
+    DEADBAND_DEG = requested_config.deadband;
     integral_err = 0.0f;
     portEXIT_CRITICAL(&pid_config_mux);
     tandaiEditPID();
@@ -725,7 +745,12 @@ void loop() {
   float sudut = 0.0f, gyro = 0.0f, dt = 0.01f;
   if (!bacaIMU(sudut, gyro, dt)) return;
 
-  float err     = sudut - TARGET_DEG;
+  PidConfig active_cfg;
+  portENTER_CRITICAL(&pid_config_mux);
+  active_cfg = {kp, ki, kd, TARGET_DEG, DEADBAND_DEG};
+  portEXIT_CRITICAL(&pid_config_mux);
+
+  float err     = sudut - active_cfg.target;
   float abs_err = fabsf(err);
 
   if (!jatuh && abs_err > BATAS_JATUH_DEG) {
@@ -738,13 +763,13 @@ void loop() {
 
   float out_pwm = 0.0f;
   if (!jatuh) {
-    if (abs_err > DEADBAND_DEG) {
-      if (ki > 0.0f) {
+    if (abs_err > active_cfg.deadband) {
+      if (active_cfg.ki > 0.0f) {
         integral_err = constrain(integral_err + err * dt, -BATAS_INTEGRAL, BATAS_INTEGRAL);
       } else {
         integral_err = 0.0f;
       }
-      out_pwm = kp * err + ki * integral_err + kd * gyro;
+      out_pwm = active_cfg.kp * err + active_cfg.ki * integral_err + active_cfg.kd * gyro;
       out_pwm = constrain(out_pwm, -MAX_PWM_AMAN, MAX_PWM_AMAN);
       setMajuMundur(out_pwm);
       digitalWrite(PIN_LED, HIGH);

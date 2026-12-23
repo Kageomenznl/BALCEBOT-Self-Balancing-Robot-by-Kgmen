@@ -88,6 +88,11 @@
             <input id="target" name="target" type="number" min="-10" max="10" step="0.01" value="0.00" required disabled>
             <small>Derajat · rentang −10 hingga 10</small>
           </label>
+          <label class="field pid-field">
+            <span class="field-label">Toleransi sudut <b>±°</b></span>
+            <input id="deadband" name="deadband" type="number" min="0.1" max="5" step="0.01" value="1.20" required disabled>
+            <small>Motor berhenti dalam batas ini · 0.10–5.00°</small>
+          </label>
         </div>
         <div class="form-footer">
           <p id="pidMessage" class="message" role="status">Hubungkan ke robot untuk memuat nilai PID.</p>
@@ -440,7 +445,8 @@
         kp: Number(document.getElementById("kp").value),
         ki: Number(document.getElementById("ki").value),
         kd: Number(document.getElementById("kd").value),
-        target: Number(document.getElementById("target").value)
+        target: Number(document.getElementById("target").value),
+        deadband: Number(document.getElementById("deadband").value)
       };
       sendButton.disabled = true;
       showMessage("Mengirim parameter...");

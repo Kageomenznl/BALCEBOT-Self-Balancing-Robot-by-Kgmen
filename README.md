@@ -27,7 +27,7 @@ Versi aktif proyek ada di root repositori. Folder `files (1)/balcebot-project` a
 
 ## Fitur
 
-- Mengatur `Kp`, `Ki`, `Kd`, dan target sudut (`TGT`) dari browser.
+- Mengatur `Kp`, `Ki`, `Kd`, target sudut (`TGT`), dan toleransi sudut dari browser.
 - Menghubungkan dashboard ke ESP32 melalui Wi-Fi.
 - Mode lokal melalui Flask atau mode cloud melalui API Vercel dan Neon.
 - Memuat nilai PID yang sedang dipakai ESP32 saat terhubung.
@@ -111,6 +111,9 @@ Rentang yang diterima:
 | Ki | 0–50 |
 | Kd | 0–50 |
 | Target sudut | −10–10 derajat |
+| Toleransi sudut | ±0.10–5.00 derajat (default ±1.20°) |
+
+Firmware menghentikan koreksi motor selama error sudut berada di dalam toleransi tersebut. Mulai dari nilai default dan naikkan sedikit demi sedikit hanya jika noise IMU masih memicu respons motor.
 
 ## Tuning terbimbing
 

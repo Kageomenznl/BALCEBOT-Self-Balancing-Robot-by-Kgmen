@@ -30,6 +30,7 @@ export default async function handler(request, response) {
           command_ki = ${values.ki},
           command_kd = ${values.kd},
           command_target = ${values.target},
+          command_deadband = ${values.deadband},
           updated_at = now()
       WHERE robot_id = ${ROBOT_ID}
         AND device_seen_at > now() - interval '15 seconds'

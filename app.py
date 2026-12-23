@@ -162,9 +162,12 @@ def api_pid():
         "ki": (0.0, 50.0),
         "kd": (0.0, 50.0),
         "target": (-10.0, 10.0),
+        "deadband": (0.1, 5.0),
     }
     values: dict[str, float] = {}
     for field, (minimum, maximum) in limits.items():
+        if field == "deadband" and field not in payload:
+            continue
         value = payload.get(field)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return json_error(f"Nilai {field} harus berupa angka.", 400)

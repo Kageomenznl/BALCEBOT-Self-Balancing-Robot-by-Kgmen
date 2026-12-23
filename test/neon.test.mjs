@@ -8,10 +8,19 @@ import {
 
 test("validates PID values within firmware ranges", () => {
   assert.deepEqual(validatePid({ kp: 100, ki: 50, kd: 0, target: -10 }), {
-    kp: 100, ki: 50, kd: 0, target: -10,
+    kp: 100, ki: 50, kd: 0, target: -10, deadband: 1.2,
   });
   assert.throws(() => validatePid({ kp: 100.1, ki: 2, kd: 1, target: 0 }), /rentang/);
   assert.throws(() => validatePid({ kp: "14", ki: 2, kd: 1, target: 0 }), /rentang/);
+});
+
+test("validates adjustable angle deadband and preserves the current default", () => {
+  const pid = { kp: 14, ki: 2.5, kd: 1.05, target: 0 };
+  assert.equal(validatePid(pid).deadband, 1.2);
+  assert.equal(validatePid({ ...pid, deadband: 0.1 }).deadband, 0.1);
+  assert.equal(validatePid({ ...pid, deadband: 5 }).deadband, 5);
+  assert.throws(() => validatePid({ ...pid, deadband: 0 }), /rentang/);
+  assert.throws(() => validatePid({ ...pid, deadband: 5.01 }), /rentang/);
 });
 
 test("requires a 64-character token and compares it exactly", () => {

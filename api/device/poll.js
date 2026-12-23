@@ -43,6 +43,7 @@ export default async function handler(request, response) {
           ki = ${values.ki},
           kd = ${values.kd},
           target = ${values.target},
+          deadband = ${values.deadband},
           device_seen_at = now(),
           acknowledged_command_id = CASE
             WHEN command_id = ${acknowledgedId} THEN ${acknowledgedId}
@@ -50,6 +51,7 @@ export default async function handler(request, response) {
           END
       WHERE robot_id = ${ROBOT_ID}
       RETURNING command_id, command_kp, command_ki, command_kd, command_target,
+                command_deadband,
                 acknowledged_command_id
     `;
 
@@ -62,7 +64,7 @@ export default async function handler(request, response) {
     response.status(200).setHeader("Content-Type", "text/plain; charset=utf-8");
     response.setHeader("Cache-Control", "no-store");
     response.end(
-      `PID|${state.command_id}|${state.command_kp}|${state.command_ki}|${state.command_kd}|${state.command_target}`,
+      `PID|${state.command_id}|${state.command_kp}|${state.command_ki}|${state.command_kd}|${state.command_target}|${state.command_deadband}`,
     );
   } catch (error) {
     handleApiError(response, error);

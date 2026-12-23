@@ -18,8 +18,8 @@ export default async function handler(request, response) {
     const sql = getDatabase();
     await ensureSchema(sql);
     const [state] = await sql`
-      SELECT kp, ki, kd, target, command_id, command_kp, command_ki,
-             command_kd, command_target, acknowledged_command_id,
+      SELECT kp, ki, kd, target, deadband, command_id, command_kp, command_ki,
+             command_kd, command_target, command_deadband, acknowledged_command_id,
              device_seen_at,
              device_seen_at > now() - interval '15 seconds' AS connected
       FROM balcebot_pid_state
@@ -27,7 +27,13 @@ export default async function handler(request, response) {
     `;
     sendJson(response, 200, {
       connected: Boolean(state.connected),
-      pid: { kp: state.kp, ki: state.ki, kd: state.kd, target: state.target },
+      pid: {
+        kp: state.kp,
+        ki: state.ki,
+        kd: state.kd,
+        target: state.target,
+        deadband: state.deadband,
+      },
       command: state.command_id
         ? {
             id: state.command_id,
@@ -37,6 +43,7 @@ export default async function handler(request, response) {
               ki: state.command_ki,
               kd: state.command_kd,
               target: state.command_target,
+              deadband: state.command_deadband,
             },
           }
         : null,
