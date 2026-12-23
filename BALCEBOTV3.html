@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101923">
+  <title>BALCEBOT | PID Tuner</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="BALCEBOT PID Tuner">
+        <span class="brand-mark">B</span>
+        <span>BALCEBOT <small>PID TUNER</small></span>
+      </a>
+      <div id="connectionBadge" class="badge disconnected"><span></span>Belum terhubung</div>
+    </header>
+
+    <section class="intro">
+      <div class="eyebrow">KONTROL ROBOT SELF-BALANCE</div>
+      <h1>Atur keseimbangan.<br><em>Lewat Wi-Fi.</em></h1>
+      <p>Atur nilai PID robot melalui jaringan Wi-Fi. Tidak perlu Serial Monitor atau telemetri.</p>
+    </section>
+
+    <section class="connection panel" aria-labelledby="connectionTitle">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">01 / KONEKSI ROBOT</div>
+          <h2 id="connectionTitle">Hubungkan ke robot</h2>
+        </div>
+        <span class="wifi-icon" aria-hidden="true">⌁</span>
+      </div>
+      <label class="field mode-field">
+        <span>Mode koneksi</span>
+        <select id="connectionMode">
+          <option value="local">Lokal · Flask di komputer ini</option>
+          <option value="cloud">Neon · dari internet</option>
+        </select>
+      </label>
+      <div class="connect-controls">
+        <label class="field grow">
+          <span>Alamat robot</span>
+          <input id="robotHost" type="text" value="balcebot.local" placeholder="balcebot.local atau 192.168.1.50" autocomplete="off" spellcheck="false">
+        </label>
+        <button id="connectButton" class="button button-primary" type="button">Hubungkan</button>
+        <button id="disconnectButton" class="button button-danger" type="button" hidden>Putuskan</button>
+      </div>
+      <div id="cloudControls" class="cloud-connect-controls" hidden>
+        <label class="field cloud-token-field">
+          <span>Kunci akses</span>
+          <input id="controlToken" type="password" placeholder="64 karakter hex" autocomplete="off" spellcheck="false">
+        </label>
+        <button id="connectCloudButton" class="button button-primary" type="button">Hubungkan</button>
+        <button id="disconnectCloudButton" class="button button-danger" type="button" hidden>Putuskan</button>
+      </div>
+      <p id="localHint" class="hint">Mode lokal mengharuskan komputer dan ESP32 di jaringan Wi-Fi yang sama. Mode Neon tersedia saat membuka situs Vercel.</p>
+      <p id="cloudHint" class="hint" hidden>ESP32 dan web terhubung melalui API Vercel dan database Neon. Masukkan kunci yang sama dengan konfigurasi firmware; kunci hanya disimpan di memori halaman ini.</p>
+    </section>
+
+    <section class="panel pid-panel" aria-labelledby="pidTitle">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">02 / TUNING</div>
+          <h2 id="pidTitle">Parameter PID</h2>
+        </div>
+        <span class="autosave"><span class="live-dot"></span>Disimpan otomatis</span>
+      </div>
+      <form id="pidForm">
+        <div class="pid-grid">
+          <label class="field pid-field">
+            <span class="field-label">Proportional <b>Kp</b></span>
+            <input id="kp" name="kp" type="number" min="0" max="100" step="0.01" value="14.00" required disabled>
+            <small>Rentang 0–100</small>
+          </label>
+          <label class="field pid-field">
+            <span class="field-label">Integral <b>Ki</b></span>
+            <input id="ki" name="ki" type="number" min="0" max="50" step="0.01" value="2.50" required disabled>
+            <small>Rentang 0–50</small>
+          </label>
+          <label class="field pid-field">
+            <span class="field-label">Derivative <b>Kd</b></span>
+            <input id="kd" name="kd" type="number" min="0" max="50" step="0.01" value="1.05" required disabled>
+            <small>Rentang 0–50</small>
+          </label>
+          <label class="field pid-field target-field">
+            <span class="field-label">Target angle <b>TGT</b></span>
+            <input id="target" name="target" type="number" min="-10" max="10" step="0.1" value="0.00" required disabled>
+            <small>Derajat · rentang −10 hingga 10</small>
+          </label>
+        </div>
+        <div class="form-footer">
+          <p id="pidMessage" class="message" role="status">Hubungkan ke robot untuk memuat nilai PID.</p>
+          <button id="sendButton" class="button button-primary send-button" type="submit" disabled>
+            Kirim parameter <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel guide-panel" aria-labelledby="guideTitle">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">03 / PANDUAN</div>
+          <h2 id="guideTitle">Tuning terbimbing</h2>
+        </div>
+        <span class="guide-label">TANPA TES MOTOR OTOMATIS</span>
+      </div>
+      <p class="guide-intro">Pilih gejala yang kamu amati. Panduan hanya menyiapkan perubahan kecil di form PID; parameter tidak dikirim sampai kamu menekan tombol kirim.</p>
+      <div class="guide-controls">
+        <label class="field grow">
+          <span>Gejala robot</span>
+          <select id="tuningSymptom">
+            <option value="">Pilih gejala...</option>
+            <option value="weak">Koreksi terasa lemah atau robot lambat menahan jatuh</option>
+            <option value="oscillate">Robot berosilasi maju-mundur</option>
+            <option value="jitter">Getaran muncul setelah Kd dinaikkan</option>
+            <option value="recover">Pulih lambat setelah gangguan, tanpa osilasi</option>
+            <option value="lean">Robot stabil tetapi terus condong ke satu sisi</option>
+            <option value="wrong-direction">Motor mendorong makin jauh dari posisi tegak</option>
+          </select>
+        </label>
+        <button id="guideButton" class="button button-quiet" type="button">Tampilkan panduan</button>
+      </div>
+      <div id="guideAdvice" class="guide-advice" role="status" aria-live="polite">
+        Pilih gejala untuk melihat langkah tuning satu-per-satu.
+      </div>
+      <div class="guide-actions">
+        <label id="targetNudgeField" class="field target-nudge" hidden>
+          <span>Arah perubahan target</span>
+          <select id="targetNudge">
+            <option value="0.1">Naikkan TGT +0.1°</option>
+            <option value="-0.1">Turunkan TGT −0.1°</option>
+          </select>
+        </label>
+        <button id="applySuggestion" class="button button-quiet" type="button" disabled hidden>Isi saran ke form</button>
+      </div>
+      <p class="guide-footnote">Ubah satu parameter setiap percobaan, amati hasilnya, dan kembalikan nilai jika respons memburuk. Panduan ini tidak membaca telemetri atau menjalankan autotuning.</p>
+    </section>
+
+    <footer class="safety-note">
+      <span class="warning-icon" aria-hidden="true">!</span>
+      <p><strong>Keselamatan:</strong> Lakukan tuning di area uji lapang dengan penahan yang tidak mengganggu gerak roda. Sediakan sakelar daya fisik untuk menghentikan motor jika robot bergerak tak terkendali. Perubahan PID disimpan otomatis oleh firmware.</p>
+    </footer>
+    <div id="toast" class="toast" role="alert" hidden></div>
+  </main>
+
+  <script>
+    const hostInput = document.getElementById("robotHost");
+    const connectionMode = document.getElementById("connectionMode");
+    const connectButton = document.getElementById("connectButton");
+    const disconnectButton = document.getElementById("disconnectButton");
+    const cloudControls = document.getElementById("cloudControls");
+    const controlTokenInput = document.getElementById("controlToken");
+    const connectCloudButton = document.getElementById("connectCloudButton");
+    const disconnectCloudButton = document.getElementById("disconnectCloudButton");
+    const sendButton = document.getElementById("sendButton");
+    const pidMessage = document.getElementById("pidMessage");
+    const toast = document.getElementById("toast");
+    const guideAdvice = document.getElementById("guideAdvice");
+    const applySuggestionButton = document.getElementById("applySuggestion");
+    const targetNudgeField = document.getElementById("targetNudgeField");
+    let toastTimer;
+    let formDirty = false;
+    let synchronizedConnection = false;
+    let robotConnected = false;
+    let pendingSuggestion = null;
+    let cloudToken = "";
+    let cloudAuthenticated = false;
+    let cloudPidReady = false;
+    let pendingPidId = null;
+    let pendingPidResolve = null;
+    let pendingPidReject = null;
+    let pendingPidTimer;
+
+    const localDashboard = ["localhost", "127.0.0.1"].includes(location.hostname);
+    connectionMode.querySelector('option[value="local"]').disabled = !localDashboard;
+    connectionMode.querySelector('option[value="cloud"]').disabled = localDashboard;
+    connectionMode.value = localDashboard ? "local" : "cloud";
+
+    const tuningGuidance = {
+      weak: {
+        title: "Koreksi terasa lemah",
+        detail: "Jika arah koreksi motor sudah benar, naikkan Kp sekitar 5% dari nilai saat ini. Jika mulai berosilasi, kembalikan ke nilai sebelumnya.",
+        field: "kp",
+        adjust: (value) => value === 0 ? 0.5 : value * 1.05
+      },
+      oscillate: {
+        title: "Robot berosilasi",
+        detail: "Turunkan Kp sekitar 5% terlebih dahulu. Jangan ubah Ki atau Kd pada percobaan yang sama; jika osilasi memburuk, kembalikan nilai.",
+        field: "kp",
+        adjust: (value) => value * 0.95
+      },
+      jitter: {
+        title: "Getaran setelah Kd dinaikkan",
+        detail: "Turunkan Kd sekitar 5% karena komponen gyro dapat memperkuat noise. Ubah satu langkah saja lalu amati lagi.",
+        field: "kd",
+        adjust: (value) => value * 0.95
+      },
+      recover: {
+        title: "Pemulihan lambat tanpa osilasi",
+        detail: "Jika robot sudah cukup stabil dan tidak berosilasi, naikkan Ki sebesar 0.05. Hentikan kenaikan jika mulai terjadi ayunan atau respons berlebihan.",
+        field: "ki",
+        adjust: (value) => value + 0.05
+      },
+      lean: {
+        title: "Robot stabil tetapi condong",
+        detail: "Coba ubah target satu langkah kecil, 0.1°. Pilih arah perubahan, kirim, lalu amati apakah robot lebih tegak. Jika lebih buruk, kembalikan atau coba arah sebaliknya.",
+        field: "target",
+        adjust: (value, delta) => value + delta
+      },
+      "wrong-direction": {
+        title: "Hentikan pengujian",
+        detail: "Jangan ubah gain PID. Matikan motor dan periksa arah motor, orientasi MPU6050, serta tanda sudut/gyro sebelum mencoba lagi.",
+        field: null
+      }
+    };
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Permintaan gagal.");
+      return data;
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.hidden = true; }, 4500);
+    }
+
+    function showMessage(message, isError = false) {
+      pidMessage.textContent = message;
+      pidMessage.classList.toggle("error-text", isError);
+    }
+
+    function applyPid(pid) {
+      document.getElementById("kp").value = pid.kp;
+      document.getElementById("ki").value = pid.ki;
+      document.getElementById("kd").value = pid.kd;
+      document.getElementById("target").value = pid.target;
+    }
+
+    function renderState(state) {
+      const connected = state.connected;
+      robotConnected = connected;
+      const badge = document.getElementById("connectionBadge");
+      badge.className = `badge ${connected ? "connected" : "disconnected"}`;
+      badge.innerHTML = `<span></span>${connected ? `Terhubung · ${state.host}` : "Belum terhubung"}`;
+      hostInput.disabled = connected;
+      connectButton.hidden = connected;
+      disconnectButton.hidden = !connected;
+      const pidReady = connected && state.pid !== null;
+      sendButton.disabled = !pidReady;
+      document.querySelectorAll(".pid-field input").forEach((input) => {
+        input.disabled = !pidReady;
+      });
+      applySuggestionButton.disabled = !pidReady || !pendingSuggestion || !pendingSuggestion.field;
+
+      if (state.host) hostInput.value = state.host;
+      if (!connected) {
+        synchronizedConnection = false;
+        if (state.error) showMessage(state.error, true);
+        else showMessage("Hubungkan ke robot untuk memuat nilai PID.");
+      } else if (pidReady && !synchronizedConnection && !formDirty) {
+        applyPid(state.pid);
+        synchronizedConnection = true;
+        showMessage("Nilai PID robot dimuat. Perubahan akan dikirim melalui Wi-Fi.");
+      }
+    }
+
+    function renderCloudState(connected, host = null, pid = null) {
+      robotConnected = connected;
+      const badge = document.getElementById("connectionBadge");
+      badge.className = `badge ${connected ? "connected" : "disconnected"}`;
+      badge.textContent = connected
+        ? `Terhubung · ESP32${host ? ` · ${host}` : ""}`
+        : cloudAuthenticated ? "API terhubung · ESP32 offline" : "Belum terhubung";
+      connectCloudButton.hidden = cloudAuthenticated;
+      disconnectCloudButton.hidden = !cloudAuthenticated;
+
+      const pidReady = connected && pid !== null;
+      cloudPidReady = pidReady;
+      sendButton.disabled = !pidReady || pendingPidId !== null;
+      document.querySelectorAll(".pid-field input").forEach((input) => {
+        input.disabled = !pidReady;
+      });
+      applySuggestionButton.disabled = !pidReady || !pendingSuggestion || !pendingSuggestion.field;
+
+      if (!connected) {
+        synchronizedConnection = false;
+        showMessage("ESP32 belum online. Pastikan firmware aktif dan tersambung ke internet.");
+      } else if (pidReady && !synchronizedConnection && !formDirty) {
+        applyPid(pid);
+        synchronizedConnection = true;
+        showMessage("Nilai PID robot dimuat melalui Neon.");
+      }
+    }
+
+    function cloudHeaders() {
+      if (!cloudAuthenticated || !cloudToken) {
+        throw new Error("Hubungkan ke layanan cloud terlebih dahulu.");
+      }
+      return { Authorization: `Bearer ${cloudToken}` };
+    }
+
+    function clearPendingPid(error) {
+      clearTimeout(pendingPidTimer);
+      if (pendingPidReject) pendingPidReject(error);
+      pendingPidId = null;
+      pendingPidResolve = null;
+      pendingPidReject = null;
+    }
+
+    function connectCloud() {
+      const token = controlTokenInput.value.trim();
+      if (!/^[a-f0-9]{64}$/.test(token)) {
+        showMessage("Kunci akses harus berupa 64 karakter hex huruf kecil.", true);
+        return;
+      }
+
+      cloudToken = token;
+      connectCloudButton.disabled = true;
+      showMessage("Menghubungkan ke API Neon...");
+      api("/api/cloud/status", { headers: { Authorization: `Bearer ${cloudToken}` } })
+        .then((state) => {
+          cloudAuthenticated = true;
+          connectCloudButton.hidden = true;
+          disconnectCloudButton.hidden = false;
+          controlTokenInput.value = "";
+          renderCloudStatus(state);
+          if (!state.connected) showMessage("Dashboard terhubung. Menunggu ESP32 online...");
+        })
+        .catch((error) => {
+          cloudToken = "";
+          showMessage(error.message, true);
+        })
+        .finally(() => { connectCloudButton.disabled = false; });
+    }
+
+    function disconnectCloud() {
+      cloudToken = "";
+      cloudAuthenticated = false;
+      controlTokenInput.value = "";
+      clearPendingPid(new Error("Koneksi cloud diputus."));
+      connectCloudButton.hidden = false;
+      disconnectCloudButton.hidden = true;
+      renderCloudState(false);
+    }
+
+    function renderCloudStatus(state) {
+      renderCloudState(state.connected, null, state.connected ? state.pid : null);
+      if (pendingPidId && state.command?.id === pendingPidId && state.command.acknowledged) {
+        const resolve = pendingPidResolve;
+        clearTimeout(pendingPidTimer);
+        pendingPidId = null;
+        pendingPidResolve = null;
+        pendingPidReject = null;
+        if (resolve) resolve();
+      }
+    }
+
+    async function refreshCloudState() {
+      if (!cloudAuthenticated) return;
+      try {
+        renderCloudStatus(await api("/api/cloud/status", { headers: cloudHeaders() }));
+      } catch (error) {
+        renderCloudState(false);
+        showMessage(error.message, true);
+      }
+    }
+
+    function setConnectionMode() {
+      const useCloud = connectionMode.value === "cloud";
+      document.querySelector(".connect-controls").hidden = useCloud;
+      cloudControls.hidden = !useCloud;
+      document.getElementById("localHint").hidden = useCloud;
+      document.getElementById("cloudHint").hidden = !useCloud;
+      if (useCloud) {
+        renderCloudState(false);
+      } else {
+        disconnectCloud();
+        refreshState();
+      }
+    }
+
+    async function refreshState() {
+      if (connectionMode.value !== "local") return;
+      try {
+        renderState(await api("/api/status"));
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+
+    connectionMode.addEventListener("change", setConnectionMode);
+    connectCloudButton.addEventListener("click", connectCloud);
+    disconnectCloudButton.addEventListener("click", disconnectCloud);
+
+    connectButton.addEventListener("click", async () => {
+      connectButton.disabled = true;
+      showMessage("Menghubungkan melalui Wi-Fi...");
+      try {
+        const state = await api("/api/connect", {
+          method: "POST",
+          body: JSON.stringify({ host: hostInput.value })
+        });
+        formDirty = false;
+        synchronizedConnection = false;
+        renderState(state);
+      } catch (error) {
+        showMessage(error.message, true);
+      } finally {
+        connectButton.disabled = false;
+      }
+    });
+
+    disconnectButton.addEventListener("click", async () => {
+      try {
+        formDirty = false;
+        synchronizedConnection = false;
+        renderState(await api("/api/disconnect", { method: "POST", body: "{}" }));
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+
+    document.getElementById("pidForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      if (!form.reportValidity()) return;
+
+      const values = {
+        kp: Number(document.getElementById("kp").value),
+        ki: Number(document.getElementById("ki").value),
+        kd: Number(document.getElementById("kd").value),
+        target: Number(document.getElementById("target").value)
+      };
+      sendButton.disabled = true;
+      showMessage("Mengirim parameter...");
+      try {
+        let result;
+        if (connectionMode.value === "local") {
+          result = await api("/api/pid", {
+            method: "POST",
+            body: JSON.stringify(values)
+          });
+        } else {
+          const requestId = crypto.randomUUID();
+          const pending = new Promise((resolve, reject) => {
+            pendingPidId = requestId;
+            pendingPidResolve = resolve;
+            pendingPidReject = reject;
+            pendingPidTimer = setTimeout(() => {
+              clearPendingPid(new Error("ESP32 belum mengonfirmasi perubahan PID."));
+            }, 12000);
+          });
+          pending.catch(() => {});
+          try {
+            await api("/api/cloud/command", {
+              method: "POST",
+              headers: cloudHeaders(),
+              body: JSON.stringify({ id: requestId, ...values })
+            });
+            await pending;
+          } catch (error) {
+            clearPendingPid(error);
+            throw error;
+          }
+          result = { values };
+        }
+        formDirty = true;
+        showMessage("Parameter diterima robot dan akan disimpan otomatis.");
+        if (result.values) applyPid(result.values);
+      } catch (error) {
+        showMessage(error.message, true);
+      } finally {
+        if (connectionMode.value === "local") {
+          const state = await api("/api/status").catch(() => ({ connected: false }));
+          sendButton.disabled = !state.connected || state.pid === null;
+        } else {
+          await refreshCloudState();
+          sendButton.disabled = !cloudPidReady || pendingPidId !== null;
+        }
+      }
+    });
+
+    document.getElementById("tuningSymptom").addEventListener("change", () => {
+      pendingSuggestion = null;
+      applySuggestionButton.disabled = true;
+      applySuggestionButton.hidden = true;
+      targetNudgeField.hidden = true;
+      guideAdvice.textContent = "Pilih gejala, lalu tampilkan panduan.";
+    });
+
+    document.getElementById("guideButton").addEventListener("click", () => {
+      const guidance = tuningGuidance[document.getElementById("tuningSymptom").value];
+      pendingSuggestion = guidance || null;
+      targetNudgeField.hidden = !guidance || guidance.field !== "target";
+      applySuggestionButton.hidden = !guidance || !guidance.field;
+      applySuggestionButton.disabled = !robotConnected || !guidance || !guidance.field;
+      if (!guidance) {
+        guideAdvice.textContent = "Pilih gejala terlebih dahulu.";
+        return;
+      }
+      guideAdvice.replaceChildren();
+      const title = document.createElement("strong");
+      title.textContent = guidance.title;
+      const detail = document.createElement("p");
+      detail.textContent = guidance.detail;
+      guideAdvice.append(title, detail);
+    });
+
+    applySuggestionButton.addEventListener("click", () => {
+      if (!robotConnected || !pendingSuggestion || !pendingSuggestion.field) return;
+      const field = document.getElementById(pendingSuggestion.field);
+      const currentValue = Number(field.value);
+      const delta = pendingSuggestion.field === "target"
+        ? Number(document.getElementById("targetNudge").value)
+        : undefined;
+      const minimum = Number(field.min);
+      const maximum = Number(field.max);
+      const suggestedValue = pendingSuggestion.adjust(currentValue, delta);
+      const boundedValue = Math.min(maximum, Math.max(minimum, suggestedValue));
+      const precision = field.step === "0.01" ? 2 : 1;
+      field.value = boundedValue.toFixed(precision);
+      formDirty = true;
+      synchronizedConnection = true;
+      showMessage(`Saran ${field.name.toUpperCase()} dimasukkan ke form. Tinjau nilainya, lalu kirim jika sudah siap.`);
+      applySuggestionButton.disabled = true;
+    });
+
+    setConnectionMode();
+    setInterval(() => {
+      if (connectionMode.value === "local") {
+        refreshState();
+      } else if (cloudAuthenticated) {
+        refreshCloudState();
+      }
+    }, 3000);
+  </script>
+</body>
+</html>

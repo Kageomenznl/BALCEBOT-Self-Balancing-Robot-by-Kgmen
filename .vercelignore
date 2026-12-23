@@ -1,0 +1,10 @@
+.venv/
+venv/
+__pycache__/
+.vscode/
+cloudflare/
+app.py
+requirements.txt
+BALCEBOT_V3.ino
+wifi_secrets.example.h
+README.md

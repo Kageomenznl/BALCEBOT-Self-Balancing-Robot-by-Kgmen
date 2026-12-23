@@ -1,0 +1,8 @@
+#pragma once
+
+#define WIFI_SSID "YOUR_WIFI_SSID"
+#define WIFI_PASSWORD "YOUR_WIFI_PASSWORD"
+
+#define ENABLE_NEON_API 1
+#define NEON_API_HOST "balcebot-pid-tuner.vercel.app"
+#define NEON_API_TOKEN "REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS"

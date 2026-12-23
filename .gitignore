@@ -1,0 +1,11 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.vscode/
+node_modules/
+.wrangler/
+wifi_secrets.h
+.vercel
+.env*

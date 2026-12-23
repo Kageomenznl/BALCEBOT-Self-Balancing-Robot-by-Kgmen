@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/BALCEBOTV3.html"
+    }
+  ]
+}
