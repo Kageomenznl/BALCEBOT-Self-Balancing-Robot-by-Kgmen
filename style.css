@@ -1,28 +1,24 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
-
 :root {
-  color-scheme: dark;
-  --bg: #101923;
-  --panel: #17232e;
-  --panel-alt: #1b2935;
-  --border: #2a3945;
-  --text: #edf3f5;
-  --muted: #91a1ac;
-  --accent: #c6f36b;
-  --accent-dark: #192510;
-  --red: #ff7774;
-  --mono: "DM Mono", Consolas, monospace;
-  --sans: "DM Sans", "Segoe UI", sans-serif;
-  --display: "Space Grotesk", "Segoe UI", sans-serif;
+  color-scheme: light;
+  --bg: #f1f8fc;
+  --panel: #ffffff;
+  --panel-alt: #eaf5fb;
+  --border: #d6e5ee;
+  --text: #17364b;
+  --muted: #587286;
+  --accent: #1386c1;
+  --accent-dark: #e8f4fb;
+  --red: #b83c3c;
+  --mono: Consolas, "Courier New", monospace;
+  --sans: "Segoe UI", Arial, sans-serif;
+  --display: "Segoe UI", Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  background:
-    radial-gradient(ellipse at 88% 4%, rgba(116, 150, 88, .11), transparent 30rem),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
 }
@@ -128,3 +124,28 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   .form-footer { align-items: stretch; flex-direction: column; }
   .send-button { width: 100%; }
 }
+
+.brand-mark { border-radius: 8px; background: #1386c1; color: #fff; }
+.badge { background: #fff; }
+.badge.connected { border-color: #9bd5b8; color: #17774b; }
+.eyebrow, h1 em { color: #117eb5; }
+.panel { border-color: var(--border); background: #fff; box-shadow: 0 5px 18px rgba(25, 73, 101, .06); }
+.wifi-icon { color: #1386c1; }
+select, input { border-color: #bfd2df; background: #fff; color: var(--text); }
+input:focus, select:focus { border-color: #1386c1; box-shadow: 0 0 0 3px rgba(19, 134, 193, .14); }
+.button-primary { background: #087db8; color: #fff; }
+.button-primary:not(:disabled):hover { background: #066a9d; }
+.button-quiet { border-color: #bfd2df; background: #fff; color: #24516c; }
+.button-quiet:hover { background: #edf7fc; }
+.autosave, .guide-label { color: #1877a7; }
+.live-dot { background: #1386c1; box-shadow: 0 0 8px rgba(19, 134, 193, .35); }
+.field-label { color: #38586d; }
+.field-label b, .guide-advice strong { color: #117eb5; }
+.pid-field small { color: #637f91; }
+.target-field input { border-color: #8bc7e5; }
+.guide-advice { border-color: #cde2ee; background: #f3f9fd; color: #34566c; }
+.guide-footnote { color: #637f91; }
+.safety-note { border-color: #ead9b9; background: #fffaf1; }
+.safety-note p { color: #665a48; }
+.safety-note strong { color: #8a5b16; }
+.toast { border-color: #e3a9a9; background: #fff; color: #a52e2e; box-shadow: 0 8px 26px rgba(35, 62, 78, .16); }

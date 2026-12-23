@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101923">
+  <meta name="theme-color" content="#f1f8fc">
   <title>BALCEBOT | PID Tuner</title>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -85,7 +85,7 @@
           </label>
           <label class="field pid-field target-field">
             <span class="field-label">Target angle <b>TGT</b></span>
-            <input id="target" name="target" type="number" min="-10" max="10" step="0.1" value="0.00" required disabled>
+            <input id="target" name="target" type="number" min="-10" max="10" step="0.01" value="0.00" required disabled>
             <small>Derajat · rentang −10 hingga 10</small>
           </label>
         </div>
@@ -242,10 +242,9 @@
     }
 
     function applyPid(pid) {
-      document.getElementById("kp").value = pid.kp;
-      document.getElementById("ki").value = pid.ki;
-      document.getElementById("kd").value = pid.kd;
-      document.getElementById("target").value = pid.target;
+      document.querySelectorAll(".pid-field input").forEach((input) => {
+        input.value = Number(pid[input.name]).toFixed(2);
+      });
     }
 
     function renderState(state) {
@@ -529,12 +528,19 @@
       const maximum = Number(field.max);
       const suggestedValue = pendingSuggestion.adjust(currentValue, delta);
       const boundedValue = Math.min(maximum, Math.max(minimum, suggestedValue));
-      const precision = field.step === "0.01" ? 2 : 1;
-      field.value = boundedValue.toFixed(precision);
+      field.value = boundedValue.toFixed(2);
       formDirty = true;
       synchronizedConnection = true;
       showMessage(`Saran ${field.name.toUpperCase()} dimasukkan ke form. Tinjau nilainya, lalu kirim jika sudah siap.`);
       applySuggestionButton.disabled = true;
+    });
+
+    document.querySelectorAll(".pid-field input").forEach((input) => {
+      input.addEventListener("blur", () => {
+        if (input.value !== "" && input.validity.valid) {
+          input.value = Number(input.value).toFixed(2);
+        }
+      });
     });
 
     setConnectionMode();
